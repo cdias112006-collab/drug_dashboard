@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>💊 DrugAnalysis India</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--bg4:#2d333b;
+  --border:#30363d;--border2:#444c56;
+  --text:#e6edf3;--text2:#8b949e;--text3:#6e7681;
+  --blue:#58a6ff;--blue-bg:#1f3a5c;--blue-dim:#1a2f45;
+  --teal:#39d353;--teal-bg:#1a3b25;
+  --amber:#d29922;--amber-bg:#3d2d00;
+  --coral:#ff7b72;--coral-bg:#3d1a18;
+  --purple:#bc8cff;--purple-bg:#2d1f4a;
+  --green:#56d364;
+  --mild:#39d353;--moderate:#d29922;--severe:#ff7b72;
+  --font:'DM Sans',system-ui,sans-serif;
+  --mono:'DM Mono',monospace;
+  --r:8px;--rl:12px;--rxl:16px;
+  --shadow:0 2px 8px rgba(0,0,0,.5);
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;min-height:100vh;overflow-x:hidden}
+
+/* ── LAYOUT ── */
+.app{display:flex;min-height:100vh}
+.sidebar{width:224px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100}
+.main{margin-left:224px;flex:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── SIDEBAR ── */
+.sidebar-logo{padding:20px 16px 14px;border-bottom:1px solid var(--border)}
+.sidebar-logo h1{font-size:15px;font-weight:600;color:var(--blue);letter-spacing:.01em}
+.sidebar-logo p{font-size:11px;color:var(--text2);margin-top:2px}
+.nav-section{padding:14px 12px 4px;font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.1em;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);cursor:pointer;color:var(--text2);font-size:13px;transition:all .15s;margin:1px 8px;border:none;background:none;width:calc(100% - 16px);text-align:left}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--blue-bg);color:var(--blue);font-weight:500}
+.nav-icon{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+.sidebar-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text3)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite;display:inline-block}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── TOPBAR ── */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:52px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50}
+.topbar-title{font-size:15px;font-weight:600;flex:1}
+.topbar-title span{color:var(--text2);font-weight:400;font-size:12px;margin-left:8px}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:6px 12px;width:260px;transition:border-color .15s}
+.search-box:focus-within{border-color:var(--blue)}
+.search-box input{background:none;border:none;color:var(--text);font-family:var(--font);font-size:13px;outline:none;width:100%}
+.search-box input::placeholder{color:var(--text3)}
+
+/* ── CONTENT ── */
+.content{padding:24px;flex:1}
+.section{display:none;animation:fadeIn .2s ease}
+.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ── GRIDS ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.chart-grid.full{grid-template-columns:1fr}
+.chart-grid.three{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:960px){.chart-grid,.chart-grid.three{grid-template-columns:1fr}}
+
+/* ── KPI ── */
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:16px;position:relative;overflow:hidden;transition:border-color .15s,transform .15s}
+.kpi:hover{border-color:var(--border2);transform:translateY(-1px)}
+.kpi-accent{position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--rl) var(--rl) 0 0}
+.kpi-label{font-size:10px;color:var(--text2);font-weight:500;letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px}
+.kpi-val{font-size:26px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:11px;color:var(--text2);margin-top:5px}
+.kpi-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:26px;opacity:.12}
+
+/* ── CARD ── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:16px;transition:border-color .15s;margin-bottom:16px}
+.card:hover{border-color:var(--border2)}
+.card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.card-title{font-size:14px;font-weight:600}
+.card-sub{font-size:11px;color:var(--text2);margin-bottom:14px}
+.chart-wrap{position:relative;width:100%}
+
+/* ── CONTROLS ── */
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ctrl-label{font-size:11px;color:var(--text2);font-weight:500;white-space:nowrap}
+select,input[type=text]{background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:12px;padding:5px 10px;border-radius:var(--r);outline:none;cursor:pointer;transition:border-color .15s}
+select:focus,input[type=text]:focus{border-color:var(--blue)}
+.btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--font);font-size:12px;padding:5px 12px;border-radius:var(--r);cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn:hover{border-color:var(--border2);color:var(--text)}
+.btn.primary{background:var(--blue-bg);border-color:var(--blue);color:var(--blue)}
+.btn.primary:hover{background:#1f4a7a}
+.btn.danger{background:var(--coral-bg);border-color:var(--coral);color:var(--coral)}
+
+/* ── PILLS ── */
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.pill{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text2);transition:all .15s}
+.pill:hover{border-color:var(--border2);color:var(--text)}
+.pill.active{border-color:var(--blue);background:var(--blue-bg);color:var(--blue)}
+
+/* ── TABLE ── */
+.table-wrap{overflow-x:auto}
+table.dt{width:100%;border-collapse:collapse;font-size:12px}
+table.dt th{font-size:11px;font-weight:500;color:var(--text2);padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;cursor:pointer;user-select:none;white-space:nowrap}
+table.dt th:hover{color:var(--text)}
+table.dt td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.dt tr:last-child td{border-bottom:none}
+table.dt tr:hover td{background:var(--bg3)}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:500;white-space:nowrap}
+.rbar-wrap{display:flex;align-items:center;gap:6px}
+.rbar{height:5px;border-radius:3px;background:var(--blue);transition:width .3s}
+.sort-arrow{opacity:.35;margin-left:3px;font-size:10px}
+
+/* ── WORD CLOUD ── */
+.wcloud{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0;align-items:center;min-height:80px}
+.wc-tag{padding:4px 12px;border-radius:20px;font-weight:500;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.wc-tag:hover{transform:scale(1.1);box-shadow:0 0 12px currentColor}
+
+/* ── HEATMAP ── */
+.heatmap-wrap{overflow-x:auto}
+.heatmap-table{width:100%;border-collapse:collapse;font-size:11px}
+.heatmap-table th{padding:6px 10px;text-align:center;font-weight:500;color:var(--text2);border-bottom:1px solid var(--border)}
+.heatmap-table th:first-child{text-align:left}
+.heatmap-table td{padding:6px 10px;text-align:center}
+.heatmap-table td:first-child{text-align:left;font-weight:500;white-space:nowrap}
+.hm-cell{display:inline-block;padding:3px 8px;border-radius:4px}
+
+/* ── SEVERITY BADGES ── */
+.sev-mild{background:#39d35322;color:var(--mild);border:1px solid #39d35344}
+.sev-moderate{background:#d2992222;color:var(--moderate);border:1px solid #d2992244}
+.sev-severe{background:#ff7b7222;color:var(--severe);border:1px solid #ff7b7244}
+.freq-common{font-size:9px;color:var(--text2);font-style:italic}
+
+/* ── DRUG DETAIL DRAWER ── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;opacity:0;pointer-events:none;transition:opacity .25s;backdrop-filter:blur(3px)}
+.drawer-overlay.open{opacity:1;pointer-events:all}
+.drawer{position:fixed;top:0;right:0;width:520px;max-width:95vw;height:100vh;background:var(--bg2);border-left:1px solid var(--border);z-index:201;overflow-y:auto;transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:20px 20px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:10}
+.drawer-head-top{display:flex;align-items:flex-start;gap:10px}
+.drawer-close{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:2px 6px;border-radius:var(--r);line-height:1;margin-left:auto;transition:background .15s}
+.drawer-close:hover{background:var(--bg3);color:var(--text)}
+.drawer-drug-name{font-size:18px;font-weight:600}
+.drawer-generic{font-size:12px;color:var(--text2);margin-top:2px}
+.drawer-body{padding:20px;flex:1}
+.drawer-section{margin-bottom:22px}
+.drawer-section-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.meta-item{background:var(--bg3);border-radius:var(--r);padding:10px 12px}
+.meta-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.meta-val{font-size:14px;font-weight:600;margin-top:2px}
+.score-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.score-bar-label{font-size:12px;color:var(--text2);width:110px;flex-shrink:0}
+.score-bar-track{flex:1;height:7px;border-radius:4px;background:var(--bg4);overflow:hidden}
+.score-bar-fill{height:100%;border-radius:4px;transition:width .6s}
+.score-bar-val{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;width:36px;text-align:right}
+.se-list{display:flex;flex-direction:column;gap:8px}
+.se-item{background:var(--bg3);border-radius:var(--r);padding:10px 12px;border-left:3px solid}
+.se-item.mild{border-color:var(--mild)}
+.se-item.moderate{border-color:var(--moderate)}
+.se-item.severe{border-color:var(--severe)}
+.se-item-name{font-size:12px;font-weight:500;margin-bottom:3px}
+.se-item-meta{display:flex;gap:6px;align-items:center}
+.handling-list{display:flex;flex-direction:column;gap:8px}
+.handling-item{background:var(--bg3);border-radius:var(--r);padding:12px;border-left:3px solid var(--blue)}
+.handling-item.moderate{border-color:var(--amber)}
+.handling-item.severe{border-color:var(--coral)}
+.handling-effect{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.handling-tip{font-size:13px;color:var(--text);line-height:1.5}
+.peer-list{display:flex;flex-direction:column;gap:6px}
+.peer-item{display:flex;align-items:center;gap:10px;background:var(--bg3);border-radius:var(--r);padding:8px 12px;cursor:pointer;transition:background .15s;border:1px solid transparent}
+.peer-item:hover{background:var(--blue-dim);border-color:var(--blue)}
+.peer-name{font-size:12px;font-weight:500;flex:1}
+.peer-rating{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.drawer-compare-btn{width:100%;margin-top:6px}
+
+/* ── COMPARE PANEL ── */
+.compare-bar{position:fixed;bottom:0;left:224px;right:0;background:var(--bg2);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:150;transform:translateY(100%);transition:transform .25s}
+.compare-bar.show{transform:translateY(0)}
+.compare-slots{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+.compare-slot{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:4px 10px;font-size:12px}
+.compare-slot-x{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+.compare-slot-x:hover{color:var(--coral)}
+
+/* ── COMPARE MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rxl);width:min(900px,95vw);max-height:88vh;overflow:auto;padding:24px;position:relative}
+.modal-close{position:sticky;top:0;float:right;background:none;border:none;color:var(--text2);font-size:22px;cursor:pointer;padding:0 4px}
+.modal-close:hover{color:var(--text)}
+.compare-grid{display:grid;gap:16px;margin-top:16px}
+.compare-col{background:var(--bg3);border-radius:var(--rl);padding:16px}
+.compare-col-name{font-size:14px;font-weight:600;margin-bottom:4px}
+.compare-col-cond{font-size:11px;margin-bottom:14px}
+.compare-metric{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+.compare-metric-label{width:100px;color:var(--text2);flex-shrink:0}
+.compare-metric-track{flex:1;height:6px;border-radius:3px;background:var(--bg4)}
+.compare-metric-fill{height:100%;border-radius:3px}
+.compare-metric-val{width:40px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.compare-se-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:14px;margin-bottom:6px}
+.compare-se-chips{display:flex;flex-wrap:wrap;gap:4px}
+
+/* ── LOADING ── */
+.loading{display:flex;align-items:center;gap:8px;color:var(--text2);font-size:12px;padding:20px 0}
+.spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:10px 16px;border-radius:var(--r);font-size:12px;z-index:999;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:var(--shadow)}
+.toast.show{opacity:1}
+
+/* ── GEO MAP ── */
+#india-svg-wrap{width:100%;min-height:360px}
+#india-svg-wrap svg{width:100%;height:auto}
+
+/* ── LEGEND ── */
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <h1>💊 DrugAnalysis</h1>
+    <p>India Pharmaceutical Data</p>
+  </div>
+  <div class="nav-section">Dashboard</div>
+  <button class="nav-item active" onclick="nav('overview')"><span class="nav-icon">📊</span> Overview</button>
+  <button class="nav-item" onclick="nav('drugs')"><span class="nav-icon">🔬</span> Drug Explorer</button>
+  <button class="nav-item" onclick="nav('ratings')"><span class="nav-icon">⭐</span> Ratings</button>
+  <button class="nav-item" onclick="nav('sideeffects')"><span class="nav-icon">⚠️</span> Side Effects</button>
+  <button class="nav-item" onclick="nav('conditions')"><span class="nav-icon">🏥</span> Conditions</button>
+  <button class="nav-item" onclick="nav('effectiveness')"><span class="nav-icon">🎯</span> Effectiveness</button>
+  <button class="nav-item" onclick="nav('geomap')"><span class="nav-icon">🗺️</span> Geo Map</button>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="page-title">Overview <span>Drug Analysis Dashboard</span></div>
+    <div class="search-box" id="global-search-box" style="display:none">
+      <span style="color:var(--text3);font-size:13px">🔍</span>
+      <input type="text" id="global-search" placeholder="Search drugs…" oninput="handleSearch(this.value)"/>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ══ OVERVIEW ══ -->
+    <section class="section active" id="s-overview">
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+      </div>
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card-title">Most Prescribed Drugs</div>
+          <div class="card-sub">Annual prescription volume — India (millions)</div>
+          <div class="legend" id="leg-presc"></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="c-presc"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Highest Rated Drugs</div>
+          <div class="card-sub">Patient satisfaction rating (0–10)</div>
+          <div class="chart-wrap" style="height:220px"><canvas id="c-rated"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card-title">Prescriptions by Condition</div>
+          <div class="card-sub">Total volume per disease category</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="c-condpresc"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Average Effectiveness by Condition</div>
+          <div class="card-sub">Mean effectiveness % per condition</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="c-condeff"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ DRUG EXPLORER ══ -->
+    <section class="section" id="s-drugs">
+      <div class="controls">
+        <span class="ctrl-label">Condition</span>
+        <select id="dr-cond" onchange="loadDrugs()">
+          <option value="">All</option>
+          <option>Diabetes</option><option>Depression</option>
+          <option>Hypertension</option><option>Acne</option><option>Anxiety</option>
+        </select>
+        <span class="ctrl-label">Class</span>
+        <select id="dr-class" onchange="loadDrugs()">
+          <option value="">All classes</option>
+        </select>
+        <span class="ctrl-label">Max Side Effect</span>
+        <select id="dr-sev" onchange="loadDrugs()">
+          <option value="">Any</option>
+          <option value="mild">Mild only</option>
+          <option value="moderate">Moderate & below</option>
+        </select>
+        <span class="ctrl-label">Sort</span>
+        <select id="dr-sort" onchange="loadDrugs()">
+          <option value="rating">Rating</option>
+          <option value="effectiveness">Effectiveness</option>
+          <option value="success_rate">Success Rate</option>
+          <option value="prescriptions_m">Prescriptions</option>
+          <option value="name">Name</option>
+        </select>
+        <select id="dr-order" onchange="loadDrugs()">
+          <option value="desc">↓ Desc</option>
+          <option value="asc">↑ Asc</option>
+        </select>
+        <button class="btn" onclick="exportCSV()">⬇ CSV</button>
+      </div>
+      <div id="compare-hint" style="font-size:11px;color:var(--text3);margin-bottom:12px">💡 Click any row to inspect a drug. Use ⊕ to add to comparison.</div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table class="dt" id="main-table">
+            <thead><tr>
+              <th onclick="tblSort('name')">Drug <span class="sort-arrow">↕</span></th>
+              <th>Condition</th>
+              <th>Class</th>
+              <th onclick="tblSort('rating')">Rating <span class="sort-arrow">↕</span></th>
+              <th onclick="tblSort('effectiveness')">Effective <span class="sort-arrow">↕</span></th>
+              <th onclick="tblSort('success_rate')">Success% <span class="sort-arrow">↕</span></th>
+              <th onclick="tblSort('prescriptions_m')">Rx M <span class="sort-arrow">↕</span></th>
+              <th>Side Effects</th>
+              <th style="width:36px"></th>
+            </tr></thead>
+            <tbody id="main-tbody"><tr><td colspan="9"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ RATINGS ══ -->
+    <section class="section" id="s-ratings">
+      <div class="controls">
+        <span class="ctrl-label">Show</span>
+        <select id="rat-show" onchange="renderRatings()">
+          <option value="">All drugs</option>
+          <option value="10">Top 10</option>
+          <option value="-10">Bottom 10</option>
+        </select>
+        <span class="ctrl-label">Sort by</span>
+        <select id="rat-sort" onchange="loadRatings()">
+          <option value="rating">Rating</option>
+          <option value="name">Name</option>
+        </select>
+        <select id="rat-order" onchange="loadRatings()">
+          <option value="desc">Descending</option><option value="asc">Ascending</option>
+        </select>
+      </div>
+      <div class="chart-grid full">
+        <div class="card">
+          <div class="card-title">Drug Ratings Ranking</div>
+          <div class="card-sub">Horizontal bar — patient rating (0–10)</div>
+          <div class="chart-wrap" id="rat-chart-wrap"><canvas id="c-ratbar"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card-title">Average Rating by Condition</div>
+          <div class="card-sub">Mean score per disease category</div>
+          <div class="chart-wrap" style="height:220px"><canvas id="c-condrat"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Rating Distribution</div>
+          <div class="card-sub">Score spread across all drugs</div>
+          <div class="chart-wrap" style="height:220px"><canvas id="c-ratdist"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ SIDE EFFECTS ══ -->
+    <section class="section" id="s-sideeffects">
+      <div class="controls">
+        <span class="ctrl-label">Condition</span>
+        <select id="se-cond" onchange="loadSideEffects()">
+          <option value="">All</option>
+          <option>Diabetes</option><option>Depression</option>
+          <option>Hypertension</option><option>Acne</option><option>Anxiety</option>
+        </select>
+        <span class="ctrl-label">Severity</span>
+        <select id="se-sev" onchange="loadSideEffects()">
+          <option value="">All</option>
+          <option value="mild">Mild</option>
+          <option value="moderate">Moderate</option>
+          <option value="severe">Severe</option>
+        </select>
+        <span class="ctrl-label">Sort</span>
+        <select id="se-sort" onchange="loadSideEffects()">
+          <option value="freq">Frequency</option>
+          <option value="name">Name</option>
+        </select>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">Side Effects Word Cloud</div>
+        <div class="card-sub">Tag size = drug count · Click a tag to filter drugs</div>
+        <div class="wcloud" id="wcloud"></div>
+      </div>
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card-title">Top Side Effects by Drug Count</div>
+          <div class="card-sub">How many drugs share each effect</div>
+          <div class="chart-wrap" style="height:260px"><canvas id="c-sebar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Side Effects by Condition</div>
+          <div class="card-sub">Unique side effects per disease category</div>
+          <div class="legend" id="leg-sepie"></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="c-sepie"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-grid full">
+        <div class="card">
+          <div class="card-title">Severity Breakdown</div>
+          <div class="card-sub">Mild / Moderate / Severe distribution</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="c-sevbar"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ CONDITIONS ══ -->
+    <section class="section" id="s-conditions">
+      <div class="pill-row" id="cond-pills"></div>
+      <div class="controls">
+        <span class="ctrl-label">Sort by</span>
+        <select id="cond-sort" onchange="loadConditions()">
+          <option value="rating">Rating</option>
+          <option value="effectiveness">Effectiveness</option>
+          <option value="name">Name</option>
+        </select>
+        <select id="cond-order" onchange="loadConditions()">
+          <option value="desc">Desc</option><option value="asc">Asc</option>
+        </select>
+      </div>
+      <div class="chart-grid full">
+        <div class="card">
+          <div class="card-title">Drug Comparison by Condition</div>
+          <div class="card-sub">Rating ×10 vs Effectiveness %</div>
+          <div class="legend" id="leg-cond"></div>
+          <div class="chart-wrap" style="height:260px"><canvas id="c-condbars"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Performance Heatmap</div>
+        <div class="card-sub">Drug × metric matrix — colour intensity = score</div>
+        <div id="heatmap"></div>
+      </div>
+    </section>
+
+    <!-- ══ EFFECTIVENESS ══ -->
+    <section class="section" id="s-effectiveness">
+      <div class="controls">
+        <span class="ctrl-label">Condition</span>
+        <select id="eff-cond" onchange="loadEffectiveness()">
+          <option value="">All</option>
+          <option>Diabetes</option><option>Depression</option>
+          <option>Hypertension</option><option>Acne</option><option>Anxiety</option>
+        </select>
+        <span class="ctrl-label">Sort by</span>
+        <select id="eff-sort" onchange="loadEffectiveness()">
+          <option value="effectiveness">Effectiveness</option>
+          <option value="rating">Rating</option>
+          <option value="success_rate">Success Rate</option>
+        </select>
+      </div>
+      <div class="chart-grid">
+        <div class="card">
+          <div class="card-title">Effectiveness vs. Satisfaction</div>
+          <div class="card-sub">Bubble size = prescription volume · Click bubble to inspect</div>
+          <div class="chart-wrap" style="height:280px"><canvas id="c-scatter"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Radar — Top 5 Drugs</div>
+          <div class="card-sub">Multi-dimension performance</div>
+          <div class="legend" id="leg-radar"></div>
+          <div class="chart-wrap" style="height:250px"><canvas id="c-radar"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Success Rate Ranking</div>
+        <div class="card-sub">Treatment success rate (%)</div>
+        <div class="controls" style="margin:10px 0 10px">
+          <span class="ctrl-label">Sort</span>
+          <select id="srate-sort" onchange="buildSuccessRate()">
+            <option value="success">By success rate</option>
+            <option value="name">By name</option>
+          </select>
+        </div>
+        <div class="chart-wrap" id="srate-wrap"><canvas id="c-srate"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ══ GEO MAP ══ -->
+    <section class="section" id="s-geomap">
+      <div class="controls">
+        <span class="ctrl-label">Metric</span>
+        <select id="geo-metric" onchange="loadGeoMap()">
+          <option value="prescriptions">Prescriptions (M)</option>
+          <option value="patients_m">Patients (M)</option>
+          <option value="hospitals">Hospitals</option>
+        </select>
+        <span class="ctrl-label">Table sort</span>
+        <select id="geo-table-sort" onchange="renderGeoTable()">
+          <option value="prescriptions">Prescriptions</option>
+          <option value="patients_m">Patients</option>
+          <option value="hospitals">Hospitals</option>
+          <option value="state_name">State name</option>
+        </select>
+        <select id="geo-table-order" onchange="renderGeoTable()">
+          <option value="desc">Desc</option><option value="asc">Asc</option>
+        </select>
+      </div>
+      <div class="chart-grid">
+        <div class="card" style="grid-column:1/-1">
+          <div class="card-title">India Pharmaceutical Bubble Map</div>
+          <div class="card-sub">Bubble size & colour = selected metric by state</div>
+          <div id="india-svg-wrap"><div class="loading"><div class="spinner"></div>Loading map…</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">State-wise Data Table</div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr>
+              <th onclick="sortGeoTbl('state_name')">State <span class="sort-arrow">↕</span></th>
+              <th onclick="sortGeoTbl('prescriptions')">Prescriptions M <span class="sort-arrow">↕</span></th>
+              <th onclick="sortGeoTbl('patients_m')">Patients M <span class="sort-arrow">↕</span></th>
+              <th onclick="sortGeoTbl('hospitals')">Hospitals <span class="sort-arrow">↕</span></th>
+            </tr></thead>
+            <tbody id="geo-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- content -->
+</div><!-- main -->
+</div><!-- app -->
+
+<!-- DRUG DETAIL DRAWER -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drug-drawer">
+  <div class="drawer-head">
+    <div class="drawer-head-top">
+      <div>
+        <div class="drawer-drug-name" id="dd-name">—</div>
+        <div class="drawer-generic" id="dd-generic"></div>
+      </div>
+      <button class="drawer-close" onclick="closeDrawer()">✕</button>
+    </div>
+  </div>
+  <div class="drawer-body" id="drawer-body">
+    <div class="loading"><div class="spinner"></div>Loading…</div>
+  </div>
+</div>
+
+<!-- COMPARE BAR -->
+<div class="compare-bar" id="compare-bar">
+  <span style="font-size:12px;font-weight:500;color:var(--text2);white-space:nowrap">Compare:</span>
+  <div class="compare-slots" id="compare-slots"></div>
+  <button class="btn primary" onclick="openCompare()" id="compare-go-btn">Compare →</button>
+  <button class="btn" onclick="clearCompare()">Clear</button>
+</div>
+
+<!-- COMPARE MODAL -->
+<div class="modal-overlay" id="compare-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeCompare()">✕</button>
+    <div style="font-size:16px;font-weight:600;margin-bottom:4px">Drug Comparison</div>
+    <div style="font-size:12px;color:var(--text2)">Side-by-side performance metrics and side effects</div>
+    <div class="compare-grid" id="compare-modal-grid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══ CONFIG ══
+const API = '';
+const C = {
+  Diabetes:'#58a6ff', Depression:'#bc8cff', Hypertension:'#39d353',
+  Acne:'#d29922', Anxiety:'#ff7b72'
+};
+const PAL = ['#58a6ff','#d29922','#39d353','#ff7b72','#bc8cff','#56d364','#e3b341','#f78166'];
+const SEV_COL = {mild:'#39d353', moderate:'#d29922', severe:'#ff7b72'};
+const TEXT2='#8b949e', GRID='rgba(255,255,255,0.06)';
+const chartInst={};
+
+function mkChart(id,cfg){
+  if(chartInst[id]) chartInst[id].destroy();
+  const el=document.getElementById(id);
+  if(!el) return null;
+  chartInst[id]=new Chart(el,cfg);
+  return chartInst[id];
+}
+
+// ══ TOAST ══
+function toast(msg,color='#8b949e'){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.style.color=color;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+// ══ API ══
+async function api(path){
+  try{
+    const r=await fetch(API+path);
+    if(!r.ok) throw new Error(r.status);
+    return await r.json();
+  }catch(e){
+    toast('API error: '+e.message,'#ff7b72');
+    return null;
+  }
+}
+
+// ══ NAV ══
+const PAGES = {
+  overview:'Overview', drugs:'Drug Explorer', ratings:'Drug Ratings',
+  sideeffects:'Side Effects', conditions:'Conditions', effectiveness:'Effectiveness', geomap:'Geo Map'
+};
+function nav(id){
+  document.querySelectorAll('.nav-item').forEach((b,i)=>{
+    b.classList.toggle('active', Object.keys(PAGES)[i]===id);
+  });
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+  document.getElementById('page-title').innerHTML = PAGES[id]+' <span>Drug Analysis Dashboard</span>';
+  document.getElementById('global-search-box').style.display = id==='drugs' ? 'flex' : 'none';
+  if(id!=='drugs') { document.getElementById('global-search').value=''; }
+  if(id==='overview') loadOverview();
+  else if(id==='drugs') loadDrugs();
+  else if(id==='ratings') loadRatings();
+  else if(id==='sideeffects') loadSideEffects();
+  else if(id==='conditions') loadConditions();
+  else if(id==='effectiveness') loadEffectiveness();
+  else if(id==='geomap') loadGeoMap();
+}
+
+// ══ SEARCH ══
+let searchTimer=null;
+function handleSearch(v){
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>{
+    // Switch to Drug Explorer if not already there
+    if(!document.getElementById('s-drugs').classList.contains('active')){
+      nav('drugs');
+    }
+    // Filter locally - instant, no API call
+    filterDrugTableLocal(v.trim());
+  },200);
+}
+
+function filterDrugTableLocal(search){
+  if(!_tblData) return;
+  const v=search.toLowerCase();
+  const filtered=!v ? _tblData : _tblData.filter(d=>
+    d.name.toLowerCase().includes(v)||
+    (d.generic_name||'').toLowerCase().includes(v)||
+    (d.drug_class||'').toLowerCase().includes(v)||
+    d.condition.toLowerCase().includes(v)||
+    (d.side_effects||[]).some(s=>s.name.toLowerCase().includes(v))
+  );
+  const tbody=document.getElementById('main-tbody');
+  if(!filtered.length){
+    tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text2)">No drugs found for "<strong style="color:var(--text)">${search}</strong>"</td></tr>`;
+    return;
+  }
+  // Temporarily swap data to render filtered results
+  const backup=_tblData;
+  _tblData=filtered;
+  renderDrugTable();
+  _tblData=backup;
+}
+
+// ══════════════════════════════════════════════
+//  OVERVIEW
+// ══════════════════════════════════════════════
+async function loadOverview(){
+  const data=await api('/api/overview');
+  if(!data) return;
+  const k=data.kpis;
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi"><div class="kpi-accent" style="background:${PAL[0]}"></div>
+      <div class="kpi-label">Total Drugs</div><div class="kpi-val" style="color:${PAL[0]}">${k.total_drugs}</div>
+      <div class="kpi-sub">in dataset</div><div class="kpi-icon">💊</div></div>
+    <div class="kpi"><div class="kpi-accent" style="background:${PAL[2]}"></div>
+      <div class="kpi-label">Conditions</div><div class="kpi-val" style="color:${PAL[2]}">${k.total_conditions}</div>
+      <div class="kpi-sub">disease categories</div><div class="kpi-icon">🏥</div></div>
+    <div class="kpi"><div class="kpi-accent" style="background:${PAL[1]}"></div>
+      <div class="kpi-label">Avg Rating</div><div class="kpi-val" style="color:${PAL[1]}">${k.avg_rating}</div>
+      <div class="kpi-sub">out of 10</div><div class="kpi-icon">⭐</div></div>
+    <div class="kpi"><div class="kpi-accent" style="background:${PAL[3]}"></div>
+      <div class="kpi-label">Avg Effectiveness</div><div class="kpi-val" style="color:${PAL[3]}">${k.avg_effectiveness}%</div>
+      <div class="kpi-sub">across all drugs</div><div class="kpi-icon">🎯</div></div>
+    <div class="kpi"><div class="kpi-accent" style="background:${PAL[4]}"></div>
+      <div class="kpi-label">Total Prescriptions</div><div class="kpi-val" style="color:${PAL[4]}">${k.total_prescriptions_m}M</div>
+      <div class="kpi-sub">annually — India</div><div class="kpi-icon">📋</div></div>
+    <div class="kpi"><div class="kpi-accent" style="background:var(--mild)"></div>
+      <div class="kpi-label">Side Effects</div><div class="kpi-val" style="color:var(--mild)">${k.total_side_effects}</div>
+      <div class="kpi-sub">unique effects tracked</div><div class="kpi-icon">⚠️</div></div>
+  `;
+  const presc=data.top_prescribed;
+  const conds=[...new Set(presc.map(d=>d.condition))];
+  document.getElementById('leg-presc').innerHTML=conds.map(c=>
+    `<span class="leg-item"><span class="leg-sq" style="background:${C[c]||PAL[0]}"></span>${c}</span>`).join('');
+  mkChart('c-presc',{type:'bar',data:{labels:presc.map(d=>d.name),datasets:[{
+    label:'Rx (M)',data:presc.map(d=>d.prescriptions_m),
+    backgroundColor:presc.map(d=>(C[d.condition]||PAL[0])+'99'),
+    borderColor:presc.map(d=>C[d.condition]||PAL[0]),borderWidth:1,borderRadius:4
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:10},maxRotation:35},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+  const rated=data.top_rated;
+  mkChart('c-rated',{type:'bar',data:{labels:rated.map(d=>d.name),datasets:[{
+    label:'Rating',data:rated.map(d=>d.rating),
+    backgroundColor:rated.map(d=>(C[d.condition]||PAL[0])+'99'),
+    borderColor:rated.map(d=>C[d.condition]||PAL[0]),borderWidth:1,borderRadius:4
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:10},maxRotation:35},grid:{color:GRID}},
+            y:{min:5,max:10,ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+  const bc=data.by_condition;
+  mkChart('c-condpresc',{type:'doughnut',data:{labels:bc.map(b=>b.condition),datasets:[{
+    data:bc.map(b=>b.total_prescriptions),
+    backgroundColor:bc.map(b=>(C[b.condition]||PAL[0])+'cc'),
+    borderColor:bc.map(b=>C[b.condition]||PAL[0]),borderWidth:1
+  }]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'right',labels:{color:TEXT2,font:{size:11},boxWidth:12}}}}});
+  mkChart('c-condeff',{type:'bar',data:{labels:bc.map(b=>b.condition),datasets:[{
+    label:'Avg Effectiveness %',data:bc.map(b=>b.avg_effectiveness),
+    backgroundColor:bc.map(b=>(C[b.condition]||PAL[0])+'99'),
+    borderColor:bc.map(b=>C[b.condition]||PAL[0]),borderWidth:1,borderRadius:5
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}},
+            y:{min:70,max:100,ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+}
+
+// ══════════════════════════════════════════════
+//  DRUG EXPLORER (main table + detail drawer)
+// ══════════════════════════════════════════════
+let _tblData=null, _tblSortKey='rating', _tblSortAsc=false;
+
+async function loadDrugs(search=''){
+  const cond=document.getElementById('dr-cond').value;
+  const cls=document.getElementById('dr-class').value;
+  const sev=document.getElementById('dr-sev').value;
+  const sort=document.getElementById('dr-sort').value;
+  const order=document.getElementById('dr-order').value;
+  let url=`/api/drugs?sort_by=${sort}&order=${order}&limit=50`;
+  if(cond) url+=`&condition=${encodeURIComponent(cond)}`;
+  if(cls)  url+=`&drug_class=${encodeURIComponent(cls)}`;
+  if(sev)  url+=`&severity=${sev}`;
+  if(search) url+=`&search=${encodeURIComponent(search)}`;
+  const data=await api(url);
+  if(!data) return;
+  _tblData=data.drugs;
+  // Populate class filter
+  const clsSel=document.getElementById('dr-class');
+  const curVal=clsSel.value;
+  if(data.drug_classes && clsSel.options.length<=1){
+    data.drug_classes.forEach(c=>{
+      const o=document.createElement('option');
+      o.value=c; o.textContent=c;
+      clsSel.appendChild(o);
+    });
+    clsSel.value=curVal;
+  }
+  renderDrugTable();
+}
+
+function tblSort(key){ _tblSortKey=key; _tblSortAsc=!_tblSortAsc; renderDrugTable(); }
+
+function renderDrugTable(){
+  if(!_tblData) return;
+  const tbody=document.getElementById('main-tbody');
+  let data=[..._tblData];
+  tbody.innerHTML=data.map(d=>{
+    const seChips=(d.side_effects||[]).slice(0,3).map(se=>
+      `<span class="badge sev-${se.severity}" style="font-size:9px">${se.name}</span>`).join('');
+    const seMore=d.side_effects.length>3?`<span class="badge" style="background:var(--bg4);color:var(--text3);font-size:9px">+${d.side_effects.length-3}</span>`:'';
+    const inCmp=compareSet.has(d.id);
+    return `<tr onclick="openDrawer(${d.id})" style="cursor:pointer">
+      <td><strong style="font-size:12px">${d.name}</strong><br><span style="font-size:10px;color:var(--text2)">${d.generic_name||''}</span></td>
+      <td><span class="badge" style="background:${(C[d.condition]||PAL[0])}22;color:${C[d.condition]||PAL[0]}">${d.condition}</span></td>
+      <td style="font-size:11px;color:var(--text2)">${d.drug_class||'—'}</td>
+      <td><div class="rbar-wrap"><span style="font-variant-numeric:tabular-nums;font-weight:500;min-width:26px;font-size:12px">${d.rating}</span>
+        <div style="flex:1;height:5px;border-radius:3px;background:var(--bg3)"><div class="rbar" style="width:${d.rating*10}%"></div></div></div></td>
+      <td><span style="font-variant-numeric:tabular-nums">${d.effectiveness}%</span></td>
+      <td><span style="font-variant-numeric:tabular-nums">${d.success_rate}%</span></td>
+      <td><span style="font-variant-numeric:tabular-nums">${d.prescriptions_m}M</span></td>
+      <td style="max-width:160px"><div style="display:flex;flex-wrap:wrap;gap:3px">${seChips}${seMore}</div></td>
+      <td><button class="btn" style="padding:3px 7px;font-size:12px;${inCmp?'color:var(--blue);border-color:var(--blue)':''}" 
+          onclick="event.stopPropagation();toggleCompare(${d.id},'${d.name.replace(/'/g,"\\'")}',this)" title="Add to compare">⊕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function exportCSV(){
+  if(!_tblData) return;
+  const cols=['name','generic_name','condition','drug_class','form','rating','effectiveness','satisfaction','success_rate','prescriptions_m','approved_year'];
+  const rows=[cols.join(','),..._tblData.map(d=>cols.map(c=>JSON.stringify(d[c]??'')).join(','))];
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.join('\n'));
+  a.download='drug_analysis_india.csv'; a.click();
+  toast('CSV exported ✓','#39d353');
+}
+
+// ══════════════════════════════════════════════
+//  DRUG DETAIL DRAWER
+// ══════════════════════════════════════════════
+async function openDrawer(drugId){
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('drug-drawer').classList.add('open');
+  document.getElementById('dd-name').textContent='Loading…';
+  document.getElementById('dd-generic').textContent='';
+  document.getElementById('drawer-body').innerHTML='<div class="loading"><div class="spinner"></div>Loading…</div>';
+  const d=await api('/api/drugs/'+drugId);
+  if(!d){ document.getElementById('drawer-body').innerHTML='<div style="color:var(--coral)">Failed to load</div>'; return; }
+  document.getElementById('dd-name').textContent=d.name;
+  document.getElementById('dd-generic').textContent=d.generic_name||'';
+
+  const condBadge=`<span class="badge" style="background:${(C[d.condition]||PAL[0])}22;color:${C[d.condition]||PAL[0]}">${d.condition}</span>`;
+
+  // Score bars
+  const metrics=[
+    {label:'Rating',val:d.rating,max:10,pct:d.rating*10,col:PAL[0]},
+    {label:'Effectiveness',val:d.effectiveness+'%',max:100,pct:d.effectiveness,col:PAL[2]},
+    {label:'Satisfaction',val:d.satisfaction+'%',max:100,pct:d.satisfaction,col:PAL[4]},
+    {label:'Success Rate',val:d.success_rate+'%',max:100,pct:d.success_rate,col:PAL[1]},
+  ];
+  const scoreBars=metrics.map(m=>`<div class="score-bar-row">
+    <span class="score-bar-label">${m.label}</span>
+    <div class="score-bar-track"><div class="score-bar-fill" style="width:${m.pct}%;background:${m.col}"></div></div>
+    <span class="score-bar-val" style="color:${m.col}">${m.val}</span>
+  </div>`).join('');
+
+  // Side effects
+  const seHTML=d.side_effects.length===0?'<div style="color:var(--text2);font-size:12px">No side effects recorded.</div>':
+    `<div class="se-list">${d.side_effects.map(se=>`
+      <div class="se-item ${se.severity}">
+        <div class="se-item-name">${se.name}</div>
+        <div class="se-item-meta">
+          <span class="badge sev-${se.severity}">${se.severity}</span>
+          <span class="freq-common">${se.frequency}</span>
+        </div>
+      </div>`).join('')}</div>`;
+
+  // Handling advice
+  const handlingHTML=d.handling.length===0?
+    '<div style="color:var(--text2);font-size:12px">No specific handling advice.</div>':
+    `<div class="handling-list">${d.handling.map(h=>`
+      <div class="handling-item ${h.severity}">
+        <div class="handling-effect">⚠ ${h.effect} <span style="font-weight:400;text-transform:none;letter-spacing:0">(${h.frequency})</span></div>
+        <div class="handling-tip">${h.tip}</div>
+      </div>`).join('')}</div>`;
+
+  // Peers
+  const peersHTML=d.peers.length===0?'<div style="color:var(--text2);font-size:12px">No peer drugs.</div>':
+    `<div class="peer-list">${d.peers.map(p=>`
+      <div class="peer-item" onclick="openDrawer(${p.id})">
+        <span class="peer-name">${p.name}</span>
+        <span class="badge" style="background:${(C[d.condition]||PAL[0])}22;color:${C[d.condition]||PAL[0]};font-size:10px">Eff ${p.effectiveness}%</span>
+        <span class="peer-rating" style="color:${PAL[1]}">★ ${p.rating}</span>
+      </div>`).join('')}</div>`;
+
+  document.getElementById('drawer-body').innerHTML=`
+    <div class="drawer-section">
+      <div class="drawer-section-title">Overview</div>
+      <div class="meta-grid">
+        <div class="meta-item"><div class="meta-label">Condition</div><div class="meta-val">${condBadge}</div></div>
+        <div class="meta-item"><div class="meta-label">Manufacturer</div><div class="meta-val" style="font-size:12px">${d.manufacturer}${d.mfr_city?', '+d.mfr_city:''}</div></div>
+        <div class="meta-item"><div class="meta-label">Drug Class</div><div class="meta-val" style="font-size:12px">${d.drug_class||'—'}</div></div>
+        <div class="meta-item"><div class="meta-label">Form</div><div class="meta-val" style="font-size:12px">${d.form||'—'}</div></div>
+        <div class="meta-item" style="grid-column:1/-1"><div class="meta-label">Dosage</div><div class="meta-val" style="font-size:12px;font-family:var(--mono)">${d.dosage||'—'}</div></div>
+        <div class="meta-item"><div class="meta-label">Approved Year</div><div class="meta-val">${d.approved_year||'—'}</div></div>
+        <div class="meta-item"><div class="meta-label">Prescriptions</div><div class="meta-val">${d.prescriptions_m}M/yr</div></div>
+      </div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Performance Scores</div>
+      ${scoreBars}
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Side Effects (${d.side_effects.length})</div>
+      ${seHTML}
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">🩺 Handling & Management Tips</div>
+      ${handlingHTML}
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Alternative Drugs for ${d.condition}</div>
+      ${peersHTML}
+    </div>
+    <button class="btn primary drawer-compare-btn" onclick="toggleCompare(${d.id},'${d.name.replace(/'/g,"\\'")}',null);closeDrawer()">⊕ Add to Comparison</button>
+  `;
+}
+
+function closeDrawer(){
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('drug-drawer').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════
+//  COMPARE
+// ══════════════════════════════════════════════
+const compareSet=new Map(); // id → name
+
+function toggleCompare(id, name, btn){
+  if(compareSet.has(id)){
+    compareSet.delete(id);
+    if(btn){ btn.style.color=''; btn.style.borderColor=''; }
+    toast(`Removed ${name}`, '#8b949e');
+  } else {
+    if(compareSet.size>=4){ toast('Max 4 drugs to compare','#ff7b72'); return; }
+    compareSet.set(id, name);
+    if(btn){ btn.style.color='var(--blue)'; btn.style.borderColor='var(--blue)'; }
+    toast(`Added ${name} to compare ✓`, '#58a6ff');
+  }
+  renderCompareBar();
+}
+
+function renderCompareBar(){
+  const bar=document.getElementById('compare-bar');
+  const slots=document.getElementById('compare-slots');
+  if(compareSet.size===0){ bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  slots.innerHTML=[...compareSet.entries()].map(([id,name])=>
+    `<div class="compare-slot">
+      <span>${name}</span>
+      <button class="compare-slot-x" onclick="toggleCompare(${id},'${name.replace(/'/g,"\\'")}',null)">✕</button>
+    </div>`).join('');
+  document.getElementById('compare-go-btn').disabled=compareSet.size<2;
+}
+
+function clearCompare(){ compareSet.clear(); renderCompareBar(); renderDrugTable(); }
+
+async function openCompare(){
+  if(compareSet.size<2){ toast('Select at least 2 drugs','#ff7b72'); return; }
+  const ids=[...compareSet.keys()].join(',');
+  const data=await api('/api/compare?ids='+ids);
+  if(!data) return;
+  const drugs=data.drugs;
+  const cols=Math.min(drugs.length,4);
+  document.getElementById('compare-modal-grid').style.gridTemplateColumns=`repeat(${cols},1fr)`;
+  const metricCfg=[
+    {key:'rating',label:'Rating',max:10,fmt:v=>v,col:PAL[0]},
+    {key:'effectiveness',label:'Effectiveness',max:100,fmt:v=>v+'%',col:PAL[2]},
+    {key:'satisfaction',label:'Satisfaction',max:100,fmt:v=>v+'%',col:PAL[4]},
+    {key:'success_rate',label:'Success Rate',max:100,fmt:v=>v+'%',col:PAL[1]},
+    {key:'prescriptions_m',label:'Prescriptions',max:Math.max(...drugs.map(d=>d.prescriptions_m)),fmt:v=>v+'M',col:PAL[3]},
+  ];
+  document.getElementById('compare-modal-grid').innerHTML=drugs.map(d=>{
+    const bars=metricCfg.map(m=>
+      `<div class="compare-metric">
+        <span class="compare-metric-label">${m.label}</span>
+        <div class="compare-metric-track"><div class="compare-metric-fill" style="width:${(d[m.key]/m.max*100).toFixed(1)}%;background:${m.col}"></div></div>
+        <span class="compare-metric-val" style="color:${m.col}">${m.fmt(d[m.key])}</span>
+      </div>`).join('');
+    const sevOrder={severe:0,moderate:1,mild:2};
+    const seChips=(d.side_effects||[])
+      .sort((a,b)=>(sevOrder[a.severity]??3)-(sevOrder[b.severity]??3))
+      .map(se=>`<span class="badge sev-${se.severity}" style="font-size:9px;margin-bottom:3px">${se.name}</span>`).join('');
+    return `<div class="compare-col">
+      <div class="compare-col-name">${d.name}</div>
+      <div class="compare-col-cond"><span class="badge" style="background:${(C[d.condition]||PAL[0])}22;color:${C[d.condition]||PAL[0]}">${d.condition}</span> · ${d.drug_class||'—'}</div>
+      ${bars}
+      <div class="compare-se-title">Side Effects</div>
+      <div class="compare-se-chips">${seChips||'<span style="color:var(--text3);font-size:11px">None</span>'}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('compare-modal').classList.add('open');
+}
+
+function closeCompare(){ document.getElementById('compare-modal').classList.remove('open'); }
+
+// ══════════════════════════════════════════════
+//  RATINGS
+// ══════════════════════════════════════════════
+let _ratData=null;
+async function loadRatings(){
+  const sort=document.getElementById('rat-sort').value;
+  const order=document.getElementById('rat-order').value;
+  const data=await api(`/api/ratings?sort_by=${sort}&order=${order}`);
+  if(!data) return;
+  _ratData=data; renderRatings();
+}
+function renderRatings(){
+  if(!_ratData) return;
+  const show=document.getElementById('rat-show').value;
+  let drugs=[..._ratData.drugs];
+  if(show==='10') drugs=drugs.slice(0,10);
+  else if(show==='-10') drugs=drugs.slice(-10);
+  const wrap=document.getElementById('rat-chart-wrap');
+  wrap.style.height=Math.max(180,drugs.length*30+60)+'px';
+  mkChart('c-ratbar',{type:'bar',data:{labels:drugs.map(d=>d.name),datasets:[{
+    label:'Rating',data:drugs.map(d=>d.rating),
+    backgroundColor:drugs.map(d=>(C[d.condition]||PAL[0])+'aa'),
+    borderColor:drugs.map(d=>C[d.condition]||PAL[0]),borderWidth:1,borderRadius:3
+  }]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{x:{min:5,max:10,ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{display:false}}}}});
+  const bc=_ratData.by_condition;
+  mkChart('c-condrat',{type:'bar',data:{labels:bc.map(d=>d.condition),datasets:[{
+    label:'Avg Rating',data:bc.map(d=>d.avg_rating),
+    backgroundColor:bc.map(d=>(C[d.condition]||PAL[0])+'99'),
+    borderColor:bc.map(d=>C[d.condition]||PAL[0]),borderWidth:1,borderRadius:5
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}},
+            y:{min:6,max:9.5,ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+  const bins={};
+  _ratData.drugs.forEach(d=>{const b=Math.floor(d.rating);bins[b]=(bins[b]||0)+1;});
+  const bKeys=Object.keys(bins).sort();
+  mkChart('c-ratdist',{type:'bar',data:{labels:bKeys.map(k=>k+'.x'),datasets:[{
+    label:'Drugs',data:bKeys.map(k=>bins[k]),
+    backgroundColor:PAL[0]+'88',borderColor:PAL[0],borderWidth:1,borderRadius:4
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+}
+
+// ══════════════════════════════════════════════
+//  SIDE EFFECTS
+// ══════════════════════════════════════════════
+async function loadSideEffects(){
+  const cond=document.getElementById('se-cond').value;
+  const sev=document.getElementById('se-sev').value;
+  const sort=document.getElementById('se-sort').value;
+  let url='/api/side-effects?sort_by='+sort;
+  if(cond) url+=`&condition=${encodeURIComponent(cond)}`;
+  if(sev)  url+=`&severity=${sev}`;
+  const data=await api(url);
+  if(!data) return;
+  const se=data.side_effects;
+  const agg={};
+  se.forEach(s=>{agg[s.name]=(agg[s.name]||0)+s.drug_count;});
+  const sorted=Object.entries(agg).sort((a,b)=>sort==='freq'?b[1]-a[1]:a[0].localeCompare(b[0]));
+  const maxF=Math.max(...sorted.map(s=>s[1]),1);
+  const wcColors=[...PAL];
+  document.getElementById('wcloud').innerHTML=sorted.map(([name,freq],i)=>{
+    const sz=11+Math.round((freq/maxF)*18);
+    const col=wcColors[i%wcColors.length];
+    return `<span class="wc-tag" style="font-size:${sz}px;background:${col}22;color:${col};border:1px solid ${col}44"
+      title="Click to filter drugs with this side effect"
+      onclick="filterDrugsBySideEffect('${name.replace(/'/g,"\\'")}')">
+      ${name} <span style="opacity:.6;font-size:${sz-3}px">${freq}</span></span>`;
+  }).join('');
+  const top=sorted.slice(0,12);
+  mkChart('c-sebar',{type:'bar',data:{labels:top.map(s=>s[0]),datasets:[{
+    label:'Drug count',data:top.map(s=>s[1]),
+    backgroundColor:top.map((_,i)=>wcColors[i%wcColors.length]+'99'),
+    borderColor:top.map((_,i)=>wcColors[i%wcColors.length]),borderWidth:1,borderRadius:4
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:9},maxRotation:40},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+  const bc=data.by_condition;
+  document.getElementById('leg-sepie').innerHTML=bc.map(b=>
+    `<span class="leg-item"><span class="leg-sq" style="background:${C[b.condition]||PAL[0]}"></span>${b.condition}</span>`).join('');
+  mkChart('c-sepie',{type:'doughnut',data:{labels:bc.map(b=>b.condition),datasets:[{
+    data:bc.map(b=>b.unique_se),
+    backgroundColor:bc.map(b=>(C[b.condition]||PAL[0])+'cc'),
+    borderColor:bc.map(b=>C[b.condition]||PAL[0]),borderWidth:1
+  }]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw} unique effects`}}}}});
+  const sevBk=data.severity_breakdown;
+  mkChart('c-sevbar',{type:'bar',data:{labels:sevBk.map(s=>s.severity.charAt(0).toUpperCase()+s.severity.slice(1)),datasets:[{
+    label:'Count',data:sevBk.map(s=>s.count),
+    backgroundColor:sevBk.map(s=>SEV_COL[s.severity]+'99'),
+    borderColor:sevBk.map(s=>SEV_COL[s.severity]),borderWidth:1,borderRadius:6
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2},grid:{color:GRID}},y:{ticks:{color:TEXT2},grid:{color:GRID}}}}});
+}
+
+function filterDrugsBySideEffect(seName){
+  nav('drugs');
+  document.getElementById('dr-cond').value='';
+  document.getElementById('global-search').value=seName;
+  loadDrugs(seName);
+  toast(`Filtering drugs with: ${seName}`,'#58a6ff');
+}
+
+// ══════════════════════════════════════════════
+//  CONDITIONS
+// ══════════════════════════════════════════════
+let activeConds=new Set(['Diabetes','Depression','Hypertension','Acne','Anxiety']);
+function buildPills(){
+  const row=document.getElementById('cond-pills');
+  if(row.dataset.built) return;
+  row.dataset.built='1';
+  Object.keys(C).forEach(c=>{
+    const p=document.createElement('span');
+    p.className='pill active'; p.textContent=c;
+    p.onclick=()=>{
+      if(activeConds.has(c)){if(activeConds.size>1) activeConds.delete(c);}
+      else activeConds.add(c);
+      p.classList.toggle('active',activeConds.has(c));
+      loadConditions();
+    };
+    row.appendChild(p);
+  });
+}
+async function loadConditions(){
+  buildPills();
+  const sort=document.getElementById('cond-sort').value;
+  const order=document.getElementById('cond-order').value;
+  const clist=[...activeConds].join(',');
+  const data=await api(`/api/conditions?conditions=${encodeURIComponent(clist)}&sort_by=${sort}&order=${order}`);
+  if(!data) return;
+  const drugs=data.drugs;
+  document.getElementById('leg-cond').innerHTML=`
+    <span class="leg-item"><span class="leg-sq" style="background:${PAL[0]}"></span>Rating ×10</span>
+    <span class="leg-item"><span class="leg-sq" style="background:${PAL[1]}"></span>Effectiveness %</span>`;
+  mkChart('c-condbars',{type:'bar',data:{labels:drugs.map(d=>d.name),datasets:[
+    {label:'Rating ×10',data:drugs.map(d=>+(d.rating*10).toFixed(0)),
+     backgroundColor:PAL[0]+'88',borderColor:PAL[0],borderWidth:1,borderRadius:3},
+    {label:'Effectiveness %',data:drugs.map(d=>d.effectiveness),
+     backgroundColor:PAL[1]+'88',borderColor:PAL[1],borderWidth:1,borderRadius:3}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:TEXT2,font:{size:9},maxRotation:40},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}}}}});
+  const hm=document.getElementById('heatmap');
+  const metrics=['Rating','Effectiveness','Satisfaction','Success Rate'];
+  const get={Rating:d=>d.rating,Effectiveness:d=>d.effectiveness,Satisfaction:d=>d.satisfaction,'Success Rate':d=>d.success_rate};
+  const maxM={Rating:10,Effectiveness:100,Satisfaction:100,'Success Rate':100};
+  const cell=(v,m,col)=>{
+    const p=v/m;
+    const hex=Math.round(30+p*170).toString(16).padStart(2,'0');
+    return `<td><span class="hm-cell" style="background:${col}${hex};color:${col}">${v}</span></td>`;
+  };
+  hm.innerHTML=`<div class="heatmap-wrap"><table class="heatmap-table">
+    <thead><tr><th>Drug</th>${metrics.map(m=>`<th>${m}</th>`).join('')}</tr></thead>
+    <tbody>${data.heatmap.map(d=>`<tr>
+      <td style="cursor:pointer;color:var(--blue)" onclick="openDrawer(0)" title="Click for details">${d.name}</td>
+      ${metrics.map(m=>cell(get[m](d),maxM[m],C[d.condition]||PAL[0])).join('')}
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// ══════════════════════════════════════════════
+//  EFFECTIVENESS
+// ══════════════════════════════════════════════
+let _effData=null;
+async function loadEffectiveness(){
+  const cond=document.getElementById('eff-cond').value;
+  const sort=document.getElementById('eff-sort').value;
+  const url='/api/effectiveness'+(cond?`?condition=${encodeURIComponent(cond)}&sort_by=${sort}`:`?sort_by=${sort}`);
+  const data=await api(url);
+  if(!data) return;
+  _effData=data;
+  const drugs=data.drugs;
+  const conds=[...new Set(drugs.map(d=>d.condition))];
+  mkChart('c-scatter',{type:'bubble',data:{datasets:conds.map(c=>{
+    const cd=drugs.filter(d=>d.condition===c);
+    return{label:c,data:cd.map(d=>({x:d.effectiveness,y:d.satisfaction,r:Math.max(4,d.prescriptions_m/5),name:d.name,id:d.id})),
+      backgroundColor:(C[c]||PAL[0])+'99',borderColor:C[c]||PAL[0],borderWidth:1};
+  }).filter(ds=>ds.data.length)},
+  options:{responsive:true,maintainAspectRatio:false,
+    onClick(evt, els, chart){
+      if(els.length){
+        const pt=chart.data.datasets[els[0].datasetIndex].data[els[0].index];
+        if(pt.id) openDrawer(pt.id); // future: lookup by name
+      }
+    },
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.name} — Eff:${c.raw.x}% Sat:${c.raw.y}%`}}},
+    scales:{x:{title:{display:true,text:'Effectiveness %',color:TEXT2,font:{size:10}},ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID},min:60,max:100},
+            y:{title:{display:true,text:'Satisfaction %',color:TEXT2,font:{size:10}},ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID},min:60,max:95}},
+    layout:{padding:20}}});
+  const top5=data.radar;
+  document.getElementById('leg-radar').innerHTML=top5.map((d,i)=>
+    `<span class="leg-item"><span class="leg-sq" style="background:${PAL[i]}"></span>${d.name}</span>`).join('');
+  mkChart('c-radar',{type:'radar',data:{labels:['Rating','Effectiveness','Satisfaction','Success Rate','Prescriptions'],
+    datasets:top5.map((d,i)=>({label:d.name,
+      data:[d.rating/10*100,d.effectiveness,d.satisfaction,d.success_rate,Math.min(100,d.prescriptions_m/0.5)],
+      backgroundColor:PAL[i]+'33',borderColor:PAL[i],borderWidth:1.5,pointBackgroundColor:PAL[i],pointRadius:3}))
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{r:{ticks:{display:false},grid:{color:GRID},pointLabels:{color:TEXT2,font:{size:10}}}}}});
+  buildSuccessRate();
+}
+function buildSuccessRate(){
+  if(!_effData) return;
+  const sort=document.getElementById('srate-sort').value;
+  const drugs=[..._effData.drugs].sort((a,b)=>sort==='success'?b.success_rate-a.success_rate:a.name.localeCompare(b.name));
+  const wrap=document.getElementById('srate-wrap');
+  wrap.style.height=Math.max(200,drugs.length*26+60)+'px';
+  mkChart('c-srate',{type:'bar',data:{labels:drugs.map(d=>d.name),datasets:[{
+    label:'Success %',data:drugs.map(d=>d.success_rate),
+    backgroundColor:drugs.map(d=>(C[d.condition]||PAL[0])+'99'),
+    borderColor:drugs.map(d=>C[d.condition]||PAL[0]),borderWidth:1,borderRadius:3
+  }]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{min:60,max:100,ticks:{color:TEXT2,font:{size:10}},grid:{color:GRID}},
+            y:{ticks:{color:TEXT2,font:{size:10}},grid:{display:false}}}}});
+}
+
+// ══════════════════════════════════════════════
+//  GEO MAP
+// ══════════════════════════════════════════════
+let _geoData=null;
+async function loadGeoMap(){
+  const metric=document.getElementById('geo-metric').value;
+  const data=await api('/api/geo?sort_by='+metric);
+  if(!data) return;
+  _geoData=data.states;
+  renderGeoMap(_geoData,metric);
+  renderGeoTable();
+}
+async function renderGeoMap(states,metric){
+  const wrap=document.getElementById('india-svg-wrap');
+  wrap.innerHTML='<div class="loading"><div class="spinner"></div>Loading India topology…</div>';
+  try{
+    const topo=await d3.json('https://cdn.jsdelivr.net/npm/datamaps@0.5.10/src/js/data/ind.topo.json');
+    wrap.innerHTML='';
+    const W=640,H=500;
+    const svg=d3.select(wrap).append('svg').attr('viewBox',`0 0 ${W} ${H}`).attr('width','100%');
+    const proj=d3.geoMercator().center([82,22]).scale(1050).translate([W/2,H/2]);
+    const path=d3.geoPath(proj);
+    svg.selectAll('path').data(topojson.feature(topo,topo.objects.ind).features).join('path')
+      .attr('d',path).attr('fill','#21262d').attr('stroke','#30363d').attr('stroke-width',0.5);
+    const maxV=d3.max(states,s=>s[metric]);
+    const rScale=d3.scaleSqrt([0,maxV],[5,36]);
+    const cScale=d3.scaleSequential([0,maxV],d3.interpolate('#1f3a5c','#58a6ff'));
+    states.forEach(s=>{
+      const [px,py]=proj([s.longitude,s.latitude]);
+      const r=rScale(s[metric]);
+      const g=svg.append('g').style('cursor','pointer');
+      g.append('circle').attr('cx',px).attr('cy',py).attr('r',r)
+        .attr('fill',cScale(s[metric])).attr('fill-opacity',.85)
+        .attr('stroke','#58a6ff').attr('stroke-width',.5).attr('stroke-opacity',.4)
+        .on('mouseover',function(){d3.select(this).attr('fill-opacity',1).attr('r',r+3);})
+        .on('mouseout',function(){d3.select(this).attr('fill-opacity',.85).attr('r',r);});
+      if(s[metric]>=3){
+        g.append('text').attr('x',px).attr('y',py+r+12).attr('text-anchor','middle')
+          .attr('fill','#8b949e').attr('font-size',8.5).attr('font-family','DM Sans,sans-serif').text(s.state_name);
+      }
+      g.append('title').text(`${s.state_name}\n${metric}: ${s[metric]}`);
+    });
+    // Legend
+    const lx=14,ly=H-100;
+    svg.append('text').attr('x',lx).attr('y',ly-4).attr('fill','#6e7681').attr('font-size',9).attr('font-family','DM Sans,sans-serif').text(metric);
+    [0.25,0.5,0.75,1].forEach((t,i)=>{
+      const v=maxV*t; const lr=rScale(v);
+      svg.append('circle').attr('cx',lx+20+i*52).attr('cy',ly+20).attr('r',lr)
+        .attr('fill',cScale(v)).attr('fill-opacity',.85).attr('stroke','#58a6ff').attr('stroke-width',.5);
+      svg.append('text').attr('x',lx+20+i*52).attr('y',ly+38+lr)
+        .attr('text-anchor','middle').attr('fill','#8b949e').attr('font-size',8).attr('font-family','DM Sans,sans-serif').text(v.toFixed(1));
+    });
+  }catch(e){
+    wrap.innerHTML=`<div style="padding:20px;color:var(--text2);font-size:12px">Map unavailable. Check network.</div>`;
+  }
+}
+function renderGeoTable(){
+  if(!_geoData) return;
+  const sort=document.getElementById('geo-table-sort').value;
+  const order=document.getElementById('geo-table-order').value;
+  const data=[..._geoData].sort((a,b)=>{
+    const av=a[sort]??a.state_name, bv=b[sort]??b.state_name;
+    return order==='desc'?(bv<av?-1:bv>av?1:0):(av<bv?-1:av>bv?1:0);
+  });
+  document.getElementById('geo-tbody').innerHTML=data.map(s=>`<tr>
+    <td style="font-weight:500">${s.state_name}</td>
+    <td style="font-variant-numeric:tabular-nums">${s.prescriptions}</td>
+    <td style="font-variant-numeric:tabular-nums">${s.patients_m}</td>
+    <td style="font-variant-numeric:tabular-nums">${s.hospitals.toLocaleString()}</td>
+  </tr>`).join('');
+}
+function sortGeoTbl(key){
+  document.getElementById('geo-table-sort').value=key;
+  document.getElementById('geo-table-order').value=
+    document.getElementById('geo-table-order').value==='desc'?'asc':'desc';
+  renderGeoTable();
+}
+
+// ══ INIT ══
+loadOverview();
+</script>
+<style>
+#ai-fab{position:fixed;bottom:28px;right:28px;z-index:500;width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#58a6ff,#bc8cff);border:none;cursor:pointer;box-shadow:0 4px 20px rgba(88,166,255,.5);display:flex;align-items:center;justify-content:center;font-size:22px;animation:fabPulse 3s ease-in-out infinite;transition:transform .2s}
+#ai-fab:hover{transform:scale(1.12)}
+@keyframes fabPulse{0%,100%{box-shadow:0 4px 20px rgba(88,166,255,.45)}50%{box-shadow:0 4px 30px rgba(188,140,255,.7)}}
+.fab-badge{position:absolute;top:-3px;right:-3px;width:18px;height:18px;border-radius:50%;background:#39d353;border:2px solid #0d1117;font-size:8px;color:#0d1117;font-weight:700;display:flex;align-items:center;justify-content:center}
+#ai-win{position:fixed;bottom:96px;right:28px;z-index:499;width:400px;max-width:calc(100vw - 40px);height:560px;max-height:calc(100vh - 120px);background:#161b22;border:1px solid #30363d;border-radius:16px;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,.7);transform:scale(.92) translateY(14px);opacity:0;pointer-events:none;transition:transform .22s cubic-bezier(.4,0,.2,1),opacity .22s;overflow:hidden}
+#ai-win.open{transform:scale(1) translateY(0);opacity:1;pointer-events:all}
+.ai-hd{padding:14px 16px 12px;background:linear-gradient(135deg,#1f3a5c,#2d1f4a);border-bottom:1px solid #30363d;display:flex;align-items:center;gap:10px}
+.ai-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#58a6ff,#bc8cff);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.ai-hd-txt{flex:1}
+.ai-hd-name{font-size:13px;font-weight:600;color:#e6edf3}
+.ai-hd-st{font-size:10px;color:#39d353;display:flex;align-items:center;gap:4px;margin-top:1px}
+.ai-sd{width:6px;height:6px;border-radius:50%;background:#39d353;animation:pulse 2s infinite}
+.ai-x{background:none;border:none;color:#8b949e;font-size:18px;cursor:pointer;padding:2px 6px;border-radius:6px;line-height:1;transition:background .15s}
+.ai-x:hover{background:rgba(255,255,255,.08);color:#e6edf3}
+.ai-quick{padding:10px 12px 0;display:flex;gap:6px;flex-wrap:wrap}
+.ai-qb{font-size:10px;font-family:'DM Sans',sans-serif;padding:4px 10px;border-radius:20px;border:1px solid #30363d;background:#21262d;color:#8b949e;cursor:pointer;transition:all .15s;white-space:nowrap}
+.ai-qb:hover{border-color:#58a6ff;color:#58a6ff;background:#1f3a5c}
+.ai-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.ai-msgs::-webkit-scrollbar{width:4px}
+.ai-msgs::-webkit-scrollbar-thumb{background:#30363d;border-radius:4px}
+.ai-msg{display:flex;gap:8px;animation:msgIn .18s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ai-msg.u{flex-direction:row-reverse}
+.ai-mav{width:26px;height:26px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px}
+.ai-msg.b .ai-mav{background:linear-gradient(135deg,#58a6ff,#bc8cff)}
+.ai-msg.u .ai-mav{background:#21262d;border:1px solid #30363d}
+.ai-bub{padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.55;max-width:calc(100% - 40px);font-family:'DM Sans',sans-serif;color:#e6edf3}
+.ai-msg.b .ai-bub{background:#21262d;border:1px solid #30363d;border-bottom-left-radius:4px}
+.ai-msg.u .ai-bub{background:#1f3a5c;border:1px solid #2a4a6e;border-bottom-right-radius:4px;color:#cae3ff}
+.ai-bub strong{color:#58a6ff}
+.ai-bub em{color:#bc8cff;font-style:normal;font-weight:500}
+.ai-bub ul{margin:6px 0 0 16px}
+.ai-bub li{margin-bottom:3px}
+.typing-dots{display:flex;gap:4px;align-items:center;height:14px}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:#8b949e;animation:td 1.2s ease-in-out infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.ai-inp-row{padding:10px 12px;border-top:1px solid #30363d;display:flex;gap:8px;align-items:flex-end}
+#ai-inp{flex:1;background:#21262d;border:1px solid #30363d;color:#e6edf3;font-family:'DM Sans',sans-serif;font-size:12.5px;padding:8px 11px;border-radius:10px;outline:none;resize:none;max-height:90px;line-height:1.5;transition:border-color .15s}
+#ai-inp:focus{border-color:#58a6ff}
+#ai-inp::placeholder{color:#6e7681}
+#ai-send{width:34px;height:34px;border-radius:10px;flex-shrink:0;background:linear-gradient(135deg,#58a6ff,#bc8cff);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:opacity .15s,transform .15s}
+#ai-send:hover{opacity:.85;transform:scale(1.05)}
+#ai-send:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.ai-ft{text-align:center;font-size:9.5px;color:#6e7681;padding:0 12px 8px;font-family:'DM Sans',sans-serif}
+</style>
+
+<!-- AI FAB -->
+<button id="ai-fab" onclick="aiToggle()" title="Ask AI Assistant">🤖<div class="fab-badge">AI</div></button>
+
+<!-- AI CHAT WINDOW -->
+<div id="ai-win">
+  <div class="ai-hd">
+    <div class="ai-av">💊</div>
+    <div class="ai-hd-txt">
+      <div class="ai-hd-name">PharmAI Assistant</div>
+    </div>
+    <button class="ai-x" onclick="aiToggle()">✕</button>
+  </div>
+  <div class="ai-quick">
+    <button class="ai-qb" onclick="aiQuick('What does Metformin do and how to handle its side effects?')">💊 Metformin</button>
+    <button class="ai-qb" onclick="aiQuick('Which drug is best for Depression?')">🧠 Best for Depression</button>
+    <button class="ai-qb" onclick="aiQuick('Which drugs only have mild side effects?')">✅ Mild side effects</button>
+    <button class="ai-qb" onclick="aiQuick('Compare Amlodipine vs Atenolol for Hypertension')">⚖️ Compare drugs</button>
+    <button class="ai-qb" onclick="aiQuick('Which condition has the most severe side effects?')">🔴 Most severe</button>
+    <button class="ai-qb" onclick="aiQuick('Which drug has the highest success rate?')">🏆 Highest success</button>
+  </div>
+  <div class="ai-msgs" id="ai-msgs">
+    <div class="ai-msg b">
+      <div class="ai-mav">💊</div>
+      <div class="ai-bub">Hi! I'm <strong>PharmAI</strong>, your drug analysis assistant. I have full access to the live database.<br><br>Try asking:<br><em>• "What does Isotretinoin do?"</em><br><em>• "Safest drug for Anxiety?"</em><br><em>• "How do I handle Dizziness from Alprazolam?"</em></div>
+    </div>
+  </div>
+  <div class="ai-inp-row">
+    <textarea id="ai-inp" rows="1" placeholder="Ask about any drug, condition or side effect…"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend()}"
+      oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px'"></textarea>
+    <button id="ai-send" onclick="aiSend()">➤</button>
+  </div>
+  <div class="ai-ft">Based on dashboard database · Always consult a doctor</div>
+</div>
+
+<script>
+let aiOpen=false,aiTyping=false,aiHistory=[];
+let _aiDB=null; // cached drug data
+
+function aiToggle(){
+  aiOpen=!aiOpen;
+  document.getElementById('ai-win').classList.toggle('open',aiOpen);
+  if(aiOpen){setTimeout(()=>document.getElementById('ai-inp').focus(),250); aiLoadDB();}
+}
+function aiQuick(q){
+  if(!aiOpen){aiOpen=true;document.getElementById('ai-win').classList.add('open');aiLoadDB();}
+  document.getElementById('ai-inp').value=q; aiSend();
+}
+async function aiLoadDB(){
+  if(_aiDB) return;
+  try{
+    const [dr,se]=await Promise.all([
+      fetch('/api/drugs?limit=50').then(r=>r.json()),
+      fetch('/api/side-effects').then(r=>r.json())
+    ]);
+    _aiDB={drugs:dr.drugs||[], sideEffects:se.side_effects||[], byCondition:se.by_condition||[]};
+  }catch(e){_aiDB={drugs:[],sideEffects:[],byCondition:[]};}
+}
+function aiAppend(role,text){
+  const box=document.getElementById('ai-msgs');
+  const d=document.createElement('div');
+  d.className='ai-msg '+(role==='bot'?'b':'u');
+  d.innerHTML=`<div class="ai-mav">${role==='bot'?'💊':'👤'}</div><div class="ai-bub">${aiFmt(text)}</div>`;
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+}
+function aiShowTyping(){
+  aiTyping=true; document.getElementById('ai-send').disabled=true;
+  const box=document.getElementById('ai-msgs');
+  const d=document.createElement('div');
+  d.className='ai-msg b'; d.id='ai-typing';
+  d.innerHTML=`<div class="ai-mav">💊</div><div class="ai-bub"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+}
+function aiHideTyping(){
+  aiTyping=false; document.getElementById('ai-send').disabled=false;
+  const el=document.getElementById('ai-typing'); if(el) el.remove();
+}
+function aiFmt(t){
+  return t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+          .replace(/\*(.*?)\*/g,'<em>$1</em>')
+          .replace(/^- (.+)$/gm,'<li>$1</li>')
+          .replace(/(<li>[\s\S]*?<\/li>)/g,'<ul>$1</ul>')
+          .replace(/\n/g,'<br>');
+}
+
+// ── Smart local answering engine ──────────────────────────────
+function aiAnswer(q){
+  if(!_aiDB||!_aiDB.drugs.length) return null;
+  const drugs=_aiDB.drugs;
+  const ql=q.toLowerCase();
+
+  // Handling tips map
+  const TIPS={
+    'nausea':'Take with food or milk to reduce stomach upset.',
+    'diarrhea':'Stay hydrated. Take with meals. Reduce dose if severe.',
+    'dizziness':'Avoid driving. Rise slowly from sitting/lying position.',
+    'drowsiness':'Avoid driving or operating machinery. Take at night if possible.',
+    'insomnia':'Take dose in the morning. Maintain consistent sleep schedule.',
+    'hypoglycemia':'Monitor blood sugar regularly. Keep glucose tablets handy.',
+    'injection site pain':'Rotate injection sites. Apply gentle pressure after injection.',
+    'photosensitivity':'Use SPF 30+ sunscreen. Avoid prolonged sun exposure.',
+    'dry lips':'Apply lip balm regularly. Stay well hydrated.',
+    'skin dryness':'Use fragrance-free moisturiser twice daily.',
+    'peeling':'Reduce application frequency. Use gentle cleanser.',
+    'redness':'Apply cool compress. Reduce dose if severe.',
+    'edema':'Elevate legs when resting. Reduce sodium intake.',
+    'bradycardia':'Monitor pulse daily. Report readings below 50 bpm to doctor.',
+    'hyperkalemia':'Limit high-potassium foods (bananas, oranges). Monitor K+ levels.',
+    'cough':'Discuss switching to ARB alternative with your doctor.',
+    'dependence':'⚠️ Do not stop abruptly. Taper dose under medical supervision.',
+    'memory impairment':'Use pill reminders. Avoid alcohol. Discuss with doctor.',
+    'weight gain':'Track weight weekly. Maintain balanced diet and regular exercise.',
+    'weight loss':'Ensure adequate calorie intake. Monitor BMI monthly.',
+    'anxiety':'Track mood daily. Contact doctor if symptoms worsen.',
+    'mood changes':'Keep a mood journal. Contact doctor if symptoms worsen.',
+    'constipation':'Increase water and fibre intake. Light exercise helps.',
+    'dry mouth':'Sip water frequently. Chew sugar-free gum.',
+    'fatigue':'Rest adequately. Avoid strenuous activity until adjusted.',
+    'stomach upset':'Take with food. Avoid spicy or fatty meals.',
+    'headache':'Take paracetamol if mild. Rest in a quiet dark room.',
+  };
+
+  // ── Find drug by name ──
+  const matchDrug=drugs.find(d=>ql.includes(d.name.toLowerCase()));
+
+  // ── WHAT DOES X DO ──
+  if((ql.includes('what does')||ql.includes('tell me about')||ql.includes('about')||ql.includes('explain')) && matchDrug){
+    const d=matchDrug;
+    const seList=d.side_effects||[];
+    const common=seList.filter(s=>s.frequency==='common');
+    const uncommon=seList.filter(s=>s.frequency==='uncommon');
+    const tips=seList.map(s=>TIPS[s.name.toLowerCase()]).filter(Boolean);
+    return `**${d.name}** (${d.generic_name})\n\n`+
+      `*Condition treated:* ${d.condition}\n`+
+      `*Drug class:* ${d.drug_class} · *Form:* ${d.form}\n`+
+      `*Dosage:* ${d.dosage}\n`+
+      `*Manufacturer:* ${d.manufacturer}\n\n`+
+      `**Performance:**\n`+
+      `- Rating: ${d.rating}/10\n`+
+      `- Effectiveness: ${d.effectiveness}%\n`+
+      `- Success Rate: ${d.success_rate}%\n`+
+      `- Prescriptions: ${d.prescriptions_m}M/year\n\n`+
+      (common.length?`**Common side effects:** ${common.map(s=>`${s.name} *(${s.severity})*`).join(', ')}\n`:'')+
+      (uncommon.length?`**Uncommon:** ${uncommon.map(s=>s.name).join(', ')}\n`:'')+
+      (tips.length?`\n**🩺 How to handle:**\n${tips.map(t=>`- ${t}`).join('\n')}`:'')+
+      `\n\n⚕️ Always consult a doctor before starting medication.`;
+  }
+
+  // ── SIDE EFFECTS + HANDLING of a drug ──
+  if((ql.includes('side effect')||ql.includes('handle')||ql.includes('manage')||ql.includes('handling')) && matchDrug){
+    const d=matchDrug;
+    const seList=d.side_effects||[];
+    if(!seList.length) return `**${d.name}** has no side effects recorded in the database.`;
+    const lines=seList.map(s=>{
+      const tip=TIPS[s.name.toLowerCase()];
+      return `- **${s.name}** *(${s.severity}, ${s.frequency})*${tip?' → '+tip:''}`;
+    });
+    return `**${d.name}** — Side Effects & Handling:\n\n${lines.join('\n')}\n\n⚕️ Always consult a doctor.`;
+  }
+
+  // ── COMPARE TWO DRUGS ──
+  if(ql.includes('compare')||ql.includes('vs')||ql.includes('versus')||ql.includes('difference')){
+    const matched=drugs.filter(d=>ql.includes(d.name.toLowerCase()));
+    if(matched.length>=2){
+      const [a,b]=matched;
+      const winner=(m)=>a[m]>=b[m]?a.name:b.name;
+      return `**${a.name}** vs **${b.name}**\n\n`+
+        `| Metric | ${a.name} | ${b.name} | Winner |\n`+
+        `|--------|-----------|-----------|--------|\n`+
+        `| Rating | ${a.rating}/10 | ${b.rating}/10 | ${winner('rating')} |\n`+
+        `| Effectiveness | ${a.effectiveness}% | ${b.effectiveness}% | ${winner('effectiveness')} |\n`+
+        `| Success Rate | ${a.success_rate}% | ${b.success_rate}% | ${winner('success_rate')} |\n`+
+        `| Satisfaction | ${a.satisfaction}% | ${b.satisfaction}% | ${winner('satisfaction')} |\n`+
+        `| Prescriptions | ${a.prescriptions_m}M | ${b.prescriptions_m}M | ${winner('prescriptions_m')} |\n\n`+
+        `**${a.name} side effects:** ${(a.side_effects||[]).map(s=>s.name).join(', ')||'none'}\n`+
+        `**${b.name} side effects:** ${(b.side_effects||[]).map(s=>s.name).join(', ')||'none'}\n\n`+
+        `⚕️ Always consult a doctor before switching medication.`;
+    }
+  }
+
+  // ── BEST DRUG FOR A CONDITION ──
+  const CONDITIONS=['diabetes','depression','hypertension','acne','anxiety'];
+  const matchCond=CONDITIONS.find(c=>ql.includes(c));
+  if(matchCond&&(ql.includes('best')||ql.includes('top')||ql.includes('recommend')||ql.includes('which'))){
+    const condDrugs=drugs.filter(d=>d.condition.toLowerCase()===matchCond)
+      .sort((a,b)=>b.effectiveness-a.effectiveness);
+    if(condDrugs.length){
+      const top=condDrugs[0];
+      const list=condDrugs.map((d,i)=>`${i+1}. **${d.name}** — Effectiveness: ${d.effectiveness}%, Rating: ${d.rating}/10, Success: ${d.success_rate}%`).join('\n');
+      return `**Top drugs for ${matchCond.charAt(0).toUpperCase()+matchCond.slice(1)}** (ranked by effectiveness):\n\n${list}\n\n🏆 Best overall: **${top.name}** with ${top.effectiveness}% effectiveness and ${top.success_rate}% success rate.\n\n⚕️ Always consult a doctor.`;
+    }
+  }
+
+  // ── MILD SIDE EFFECTS ONLY ──
+  if(ql.includes('mild')){
+    const mildDrugs=drugs.filter(d=>(d.side_effects||[]).every(s=>s.severity==='mild'));
+    if(mildDrugs.length){
+      return `**Drugs with only mild side effects:**\n\n${mildDrugs.map(d=>`- **${d.name}** (${d.condition}) — ${(d.side_effects||[]).map(s=>s.name).join(', ')}`).join('\n')}\n\n✅ These have the safest side effect profiles in the database.`;
+    }
+    return `No drugs in the database have exclusively mild side effects. Most have at least one moderate effect.`;
+  }
+
+  // ── MOST SEVERE / DANGEROUS ──
+  if(ql.includes('severe')||ql.includes('dangerous')||ql.includes('worst')){
+    const sevDrugs=drugs.filter(d=>(d.side_effects||[]).some(s=>s.severity==='severe'))
+      .map(d=>({...d,sevCount:(d.side_effects||[]).filter(s=>s.severity==='severe').length}))
+      .sort((a,b)=>b.sevCount-a.sevCount);
+    if(sevDrugs.length){
+      return `**Drugs with severe side effects:**\n\n${sevDrugs.map(d=>`- **${d.name}** (${d.condition}) — Severe effects: ${(d.side_effects||[]).filter(s=>s.severity==='severe').map(s=>s.name).join(', ')}`).join('\n')}\n\n⚠️ These require careful medical supervision.`;
+    }
+  }
+
+  // ── HIGHEST SUCCESS RATE ──
+  if(ql.includes('highest success')||ql.includes('most successful')||ql.includes('best success')){
+    const top5=[...drugs].sort((a,b)=>b.success_rate-a.success_rate).slice(0,5);
+    return `**Top 5 drugs by success rate:**\n\n${top5.map((d,i)=>`${i+1}. **${d.name}** (${d.condition}) — ${d.success_rate}% success rate`).join('\n')}\n\n🏆 **${top5[0].name}** leads with ${top5[0].success_rate}% success rate.`;
+  }
+
+  // ── HIGHEST RATED ──
+  if(ql.includes('highest rated')||ql.includes('best rated')||ql.includes('top rated')){
+    const top5=[...drugs].sort((a,b)=>b.rating-a.rating).slice(0,5);
+    return `**Top 5 highest rated drugs:**\n\n${top5.map((d,i)=>`${i+1}. **${d.name}** (${d.condition}) — ${d.rating}/10`).join('\n')}`;
+  }
+
+  // ── MOST PRESCRIBED ──
+  if(ql.includes('most prescribed')||ql.includes('popular')||ql.includes('common drug')){
+    const top5=[...drugs].sort((a,b)=>b.prescriptions_m-a.prescriptions_m).slice(0,5);
+    return `**Top 5 most prescribed drugs in India:**\n\n${top5.map((d,i)=>`${i+1}. **${d.name}** (${d.condition}) — ${d.prescriptions_m}M prescriptions/year`).join('\n')}`;
+  }
+
+  // ── LIST ALL DRUGS FOR CONDITION ──
+  if(matchCond){
+    const condDrugs=drugs.filter(d=>d.condition.toLowerCase()===matchCond);
+    if(condDrugs.length){
+      return `**All drugs for ${matchCond.charAt(0).toUpperCase()+matchCond.slice(1)}:**\n\n${condDrugs.map(d=>`- **${d.name}** — Rating: ${d.rating}/10, Effectiveness: ${d.effectiveness}%`).join('\n')}`;
+    }
+  }
+
+  // ── HANDLING TIPS FOR A SIDE EFFECT ──
+  const seName=Object.keys(TIPS).find(k=>ql.includes(k));
+  if(seName&&(ql.includes('handle')||ql.includes('manage')||ql.includes('treat')||ql.includes('how to'))){
+    const drugsWithSE=drugs.filter(d=>(d.side_effects||[]).some(s=>s.name.toLowerCase()===seName));
+    return `**Handling ${seName.charAt(0).toUpperCase()+seName.slice(1)}:**\n\n`+
+      `🩺 ${TIPS[seName]}\n\n`+
+      (drugsWithSE.length?`*Drugs that commonly cause this:* ${drugsWithSE.map(d=>d.name).join(', ')}\n\n`:'')+
+      `⚕️ Always consult a doctor if symptoms are severe or persistent.`;
+  }
+
+  return null; // no match → fallback
+}
+
+async function aiSend(){
+  const inp=document.getElementById('ai-inp');
+  const q=inp.value.trim();
+  if(!q||aiTyping) return;
+  inp.value=''; inp.style.height='auto';
+  if(!aiOpen){aiOpen=true;document.getElementById('ai-win').classList.add('open');}
+  aiAppend('user',q);
+  aiShowTyping();
+  await aiLoadDB();
+
+  // Small delay for UX feel
+  await new Promise(r=>setTimeout(r,600));
+
+  const localAnswer=aiAnswer(q);
+  aiHideTyping();
+
+  if(localAnswer){
+    aiAppend('bot',localAnswer);
+  } else {
+    // Fallback: try server, else give helpful message
+    try{
+      const res=await fetch('/api/ai-chat',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message:q,history:[]})
+      });
+      const data=await res.json();
+      if(data.reply&&!data.reply.includes('error')&&!data.reply.includes('⚠️')){
+        aiAppend('bot',data.reply);
+      } else { aiFallback(q); }
+    }catch(e){ aiFallback(q); }
+  }
+}
+
+function aiFallback(q){
+  const drugs=(_aiDB&&_aiDB.drugs)||[];
+  const names=drugs.slice(0,5).map(d=>`**${d.name}**`).join(', ');
+  aiAppend('bot',
+    `I can answer questions about specific drugs and conditions in the database.\n\n`+
+    `Try asking:\n`+
+    `- *"What does Metformin do?"*\n`+
+    `- *"Side effects of Isotretinoin and how to handle them?"*\n`+
+    `- *"Best drug for Anxiety?"*\n`+
+    `- *"Compare Amlodipine vs Atenolol"*\n`+
+    `- *"Which drugs have mild side effects only?"*\n\n`+
+    `Available drugs include: ${names} and more.`
+  );
+}
+</script>
+</body>
+</html>
